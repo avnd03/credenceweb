@@ -34,7 +34,7 @@ exports.getQuotes = async (req, res, next) => {
     // Get packages
     const [quotes] = await pool.query(
       `SELECT *
-       FROM V_quote_summaries
+       FROM v_quote_summaries
        ${whereClause}
        ORDER BY created_at DESC
        LIMIT ? OFFSET ?`,
