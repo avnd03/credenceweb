@@ -88,6 +88,69 @@ exports.getPackages = async (req, res, next) => {
   }
 };
 
+async function getItineraries(package_id) {
+  const [itineraries] = await pool.query(
+    `SELECT
+        day_number AS day,
+        title,
+        description AS \`desc\`
+     FROM itineraries
+     WHERE package_id = ?
+     ORDER BY day_number ASC`,
+    [package_id]
+  );
+
+  return itineraries;
+}
+
+exports.getPresets = async (req, res, next) => {
+  try {
+    const [packages] = await pool.query(
+      `SELECT id, title, discount_price, inclusions, exclusions
+       FROM packages`
+    );
+
+    const data = await Promise.all(
+      packages.map(async (pkg) => {
+        const itineraries = await getItineraries(pkg.id);
+
+        return {
+          id: pkg.id,
+          title: pkg.title,
+
+          inclusions: pkg.inclusions
+            ? pkg.inclusions.split(',').map(item => item.trim()).filter(Boolean)
+            : [],
+
+          exclusions: pkg.exclusions
+            ? pkg.exclusions.split(',').map(item => item.trim()).filter(Boolean)
+            : [],
+
+          currency: '₹',
+          discount: 0,
+          taxRate: 5,
+          hotels: [],
+          pricing: [{ label: 'Package & Accommodation Cost', qty: 1, rate: pkg.discount_price }],
+
+          itinerary: itineraries.map((i) => ({
+            day: `Day ${i.day}`,
+            title: i.title,
+            desc: i.desc,
+          })),
+        };
+      })
+    );
+
+    res.json({
+      success: true,
+      data,
+    });
+
+  } catch (error) {
+    next(error);
+  }
+};
+
 // Get single package by slug
 exports.getPackageBySlug = async (req, res, next) => {
   try {
